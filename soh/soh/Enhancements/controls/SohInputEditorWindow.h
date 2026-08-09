@@ -1,5 +1,29 @@
 #pragma once
 
+#ifdef GEKKO
+// Console build: this window drives libultraship's desktop input-mapping tables
+// (per-device button/axis maps, rumble and LED mappings), which libultragx does not
+// have - it maps PAD/WPAD straight to the N64 pad. SohInputEditorWindow.cpp is
+// excluded from this build, but OTRGlobals.cpp still constructs one, so keep an inert
+// window with the same name.
+#include <ship/window/gui/GuiWindow.h>
+
+class SohInputEditorWindow : public Ship::GuiWindow {
+  public:
+    using GuiWindow::GuiWindow;
+    ~SohInputEditorWindow() override = default;
+
+    bool TestingRumble() { return false; }
+
+  protected:
+    void InitElement() override {}
+    void DrawElement() override {}
+    void UpdateElement() override {}
+};
+
+#else
+
+
 #include <imgui.h>
 #include <unordered_map>
 #include <memory>
@@ -101,3 +125,5 @@ class SohInputEditorWindow final : public Ship::GuiWindow {
 
     void DrawDeviceToggles(uint8_t portIndex);
 };
+
+#endif // GEKKO

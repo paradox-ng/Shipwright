@@ -1,4 +1,5 @@
 #include <string>
+#include <cstring> // memcpy
 #include <libultraship/bridge/consolevariablebridge.h>
 #include <libultraship/bridge/resourcebridge.h>
 #include "soh/cvar_prefixes.h"

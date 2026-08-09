@@ -1,4 +1,5 @@
 #include "soh/resource/importer/AudioSequenceFactory.h"
+#include <cstring> // memset/memcpy
 #include "soh/resource/importer/AudioSoundFontFactory.h"
 #include "soh/resource/type/AudioSequence.h"
 #include "spdlog/spdlog.h"

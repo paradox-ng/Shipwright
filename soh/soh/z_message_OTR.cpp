@@ -1,4 +1,5 @@
 #include <ship/Context.h>
+#include <cassert> // assert
 #include <ship/resource/ResourceManager.h>
 #include <ship/utils/StringHelper.h>
 #include "global.h"

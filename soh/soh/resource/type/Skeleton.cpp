@@ -1,4 +1,5 @@
 #include "Skeleton.h"
+#include <cstring> // memcpy
 #include "soh/OTRGlobals.h"
 #include <soh_assets.h>
 #include <objects/object_link_child/object_link_child.h>

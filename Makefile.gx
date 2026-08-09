@@ -1,0 +1,117 @@
+#---------------------------------------------------------------------------------
+# Shipwright (Ocarina of Time PC port) -> GameCube/Wii via libultragx (devkitPPC).
+# First-pass cross-compile scaffold: expect a long error tail. The ImGui UI layer,
+# the asset extractor (ZAPD/Torch) and the desktop-only enhancements are excluded.
+#   make -f Makefile.gx PLATFORM=wii
+#---------------------------------------------------------------------------------
+.SUFFIXES:
+GXMK_DIR	:=	$(dir $(lastword $(MAKEFILE_LIST)))
+ifeq ($(strip $(DEVKITPPC)),)
+$(error "Set DEVKITPRO/DEVKITPPC (run inside the devkitppc docker image)")
+endif
+
+PLATFORM	?=	wii
+ifeq ($(PLATFORM),wii)
+include $(DEVKITPPC)/wii_rules
+PLATFORM_LIBS	:=	-lwiiuse -lbte
+else
+include $(DEVKITPPC)/gamecube_rules
+PLATFORM_LIBS	:=
+endif
+
+GX		:=	libultragx
+TARGET		:=	shipwright-$(PLATFORM)
+BUILD		:=	build_gx_$(PLATFORM)
+
+GX_SRC		:=	$(GX)/source/platform $(GX)/source/ship $(GX)/source/config $(GX)/source/bridge \
+				$(GX)/source/log $(GX)/source/utils/binarytools $(GX)/source/window/gui $(GX)/source/debug \
+				$(GX)/source/gfx $(GX)/source/ship/resource $(GX)/source/ship/resource/archive \
+				$(GX)/source/ship/resource/factory $(GX)/source/ship/resource/type \
+				$(GX)/source/ship/utils $(GX)/source/ship/controller $(GX)/source/ship/events \
+				$(GX)/source/fast $(GX)/source/fast/resource $(GX)/source/fast/debug \
+				$(GX)/extern/prism/src/prism $(GX)/extern/prism/src/prism/utils
+
+# OoT decomp + SoH port layer, minus the desktop-only trees.
+# soh/src/libultra is the N64 SDK reimplementation; libultragx replaces it, and its
+# libc pieces collide with newlib (ldiv.c redefines ldiv_t). soh/soh/resource/logging
+# is XML dumping of scene commands through the full tinyxml2 API, a dev diagnostic the
+# console build has no stub for. Network is SDL_net.
+GAME_SRC	:=	$(shell find soh/src soh/soh -type d \
+				-not -path '*/Extractor*' \
+				-not -path '*SohGui*' \
+				-not -path '*/gui*' \
+				-not -path 'soh/src/libultra*' \
+				-not -path '*/resource/logging*' \
+				-not -path '*/Network*' )
+
+# Endian-neutral N64 gu math + timer the game still calls, resolved through VPATH from
+# the otherwise-excluded soh/src/libultra (libultragx replaces the rest of the SDK).
+LIB_DIR		:=	soh/src/libultra/gu soh/src/libultra/os
+LIB_KEEP	:=	guLookAt.c lookathil.c rotate.c us2dex.c coss.c sins.c settimer.c
+
+SOURCES		:=	$(GAME_SRC) $(GX_SRC) gx_port
+INCLUDES	:=	gx_stubs gx_compat . soh soh/include soh/src soh/soh soh/assets \
+				$(GX)/source $(GX)/include $(GX)/include/libultraship \
+				$(GX)/extern/prism/src $(GX)/extern/json/single_include \
+				$(shell find $(GX)/include -type d -not -path '*/libultraship/libultra' -not -path '*/libultraship/libultra/*')
+
+include $(GXMK_DIR)cmake/gx-cvars.mk
+# OoT is F3DEX2, not F3DEX. The CafeOS (Wii U) branch of soh/CMakeLists.txt is the
+# closest upstream precedent for a big-endian console build.
+GAME_DEFS	=	-DF3DEX_GBI_2=1 -D_LANGUAGE_C -D_USE_MATH_DEFINES \
+				-DNON_MATCHING=1 -DAVOID_UB=1 -DTARGET_PORT -DIS_BIGENDIAN \
+				-DSPDLOG_NO_THREAD_ID -DSPDLOG_NO_TLS -DSTBI_NO_THREAD_LOCALS \
+				-DNDEBUG -D_CONSOLE \
+				-DSPDLOG_ACTIVE_LEVEL=SPDLOG_LEVEL_TRACE -DLOG_LEVEL_GAME_PRINTS=6
+
+# SoH references assets as string paths assigned to typed pointers (LinkAnimationHeader*,
+# Gfx* and friends), resolved at runtime by the resource manager. GCC 14 promoted
+# -Wincompatible-pointer-types and -Wint-conversion to errors by default, and -w does not
+# demote those, so they have to be turned back into warnings explicitly.
+PERMISSIVE	=	-Wno-incompatible-pointer-types -Wno-int-conversion \
+				-Wno-error=incompatible-pointer-types -Wno-error=int-conversion \
+				-Wno-error=implicit-function-declaration -Wno-error=discarded-qualifiers
+CFLAGS		=	-g -O2 -fno-strict-aliasing -w $(PERMISSIVE) $(CVAR_DEFS) $(GAME_DEFS) $(MACHDEP) $(INCLUDE)
+CXXFLAGS	=	$(CFLAGS) -std=gnu++20
+LDFLAGS		=	-g $(MACHDEP) -Wl,-Map,$(notdir $@).map
+LIBS		:=	$(PLATFORM_LIBS) -lasnd -lfat -lz -logc -lm
+LIBDIRS		:=	$(PORTLIBS_PATH)/ppc
+
+ifneq ($(BUILD),$(notdir $(CURDIR)))
+export OUTPUT	:=	$(CURDIR)/$(TARGET)
+export VPATH	:=	$(foreach dir,$(SOURCES) $(LIB_DIR),$(CURDIR)/$(dir))
+export DEPSDIR	:=	$(CURDIR)/$(BUILD)
+ALL_C		:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
+CFILES		:=	$(filter-out %.inc.c,$(ALL_C)) $(LIB_KEEP)
+# ImGui-backed windows, editors and trackers. libultragx has no ImGui, and these are
+# desktop UI rather than game logic. OTRGlobals.cpp is deliberately NOT here: it is
+# SoH's core integration layer, so its ImGui use has to be gated instead of dropped.
+CPP_EXCLUDE	:=	Mouse.cpp savestates.cpp ConfigUpdaters.cpp ESpeakSpeechSynthesizer.cpp SAPISpeechSynthesizer.cpp actorViewer.cpp AnchorRoomWindow.cpp AudioEditor.cpp colViewer.cpp CosmeticsEditor.cpp \
+				debugconsole.cpp debugSaveEditor.cpp dlViewer.cpp DynamicCosmeticsEditor.cpp EnemyRandomizer.cpp \
+				gameplaystats.cpp hookDebugger.cpp ImGuiUtils.cpp InputViewer.cpp Lang.cpp Menu.cpp MessageViewer.cpp \
+				mod_menu.cpp Notification.cpp option.cpp PermanentLosses.cpp Plandomizer.cpp Presets.cpp \
+				randomizer_check_tracker.cpp randomizer_entrance_tracker.cpp randomizer_hint_tracker.cpp \
+				randomizer_item_tracker.cpp ResetHotKey.cpp ResolutionEditor.cpp Sail.cpp ServerMessage.cpp \
+				SohConsoleWindow.cpp SohGfxDebuggerWindow.cpp SohGui.cpp SohInputEditorWindow.cpp SohMenu.cpp \
+				SohMenuDevTools.cpp SohMenuEnhancements.cpp SohMenuNetwork.cpp SohMenuRandomizer.cpp \
+				SohMenuSettings.cpp SohMenuStartingItems.cpp SohModals.cpp SohStatsWindow.cpp TimeDisplay.cpp \
+				TimeSplits.cpp tricks.cpp UIWidgets.cpp valueViewer.cpp Warping.cpp
+ALL_CPP		:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.cpp)))
+CPPFILES	:=	$(filter-out $(CPP_EXCLUDE),$(ALL_CPP))
+export LD	:=	$(CXX)
+export OFILES	:=	$(CPPFILES:.cpp=.o) $(CFILES:.c=.o)
+export INCLUDE	:=	$(foreach dir,$(INCLUDES),-iquote $(CURDIR)/$(dir) -I$(CURDIR)/$(dir)) \
+					$(foreach dir,$(LIBDIRS),-I$(dir)/include) -I$(CURDIR)/$(BUILD) -I$(LIBOGC_INC)
+export LIBPATHS	:=	-L$(LIBOGC_LIB) $(foreach dir,$(LIBDIRS),-L$(dir)/lib)
+.PHONY: $(BUILD) clean
+$(BUILD):
+	@[ -d $@ ] || mkdir -p $@
+	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile.gx
+clean:
+	@rm -fr build_gx_wii build_gx_gamecube shipwright-*.elf shipwright-*.dol
+else
+DEPENDS	:=	$(OFILES:.o=.d)
+$(OUTPUT).dol: $(OUTPUT).elf
+$(OUTPUT).elf: $(OFILES)
+-include $(DEPENDS)
+endif

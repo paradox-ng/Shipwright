@@ -1,4 +1,5 @@
 #include "spoiler_log.hpp"
+#include <spdlog/fmt/fmt.h> // spdlog::fmt_lib
 
 #include "../dungeon.h"
 #include "../static_data.h"

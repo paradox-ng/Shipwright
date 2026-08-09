@@ -44,6 +44,7 @@ typedef enum {
 } FilenameLanguage;
 
 #ifdef __cplusplus
+#include <mutex> // std::mutex; C++ only, this header is also included from C
 
 #include <map>
 #include <string>

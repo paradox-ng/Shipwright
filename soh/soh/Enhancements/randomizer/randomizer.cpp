@@ -1,4 +1,5 @@
 #include "randomizer.h"
+#include <ship/window/gui/Gui.h> // GetGui() returns shared_ptr<Gui>; needs the definition
 #include <nlohmann/json.hpp>
 #include <fstream>
 #include <variables.h>

@@ -1,5 +1,9 @@
 ﻿#include "OTRGlobals.h"
 #include "OTRAudio.h"
+#include <SDL2/SDL.h> // SDL_ShowSimpleMessageBox on the error path
+#include <ship/resource/ResourceManager.h> // GetResourceManager()/GetArchiveManager() need the definitions
+#include <ship/resource/archive/ArchiveManager.h> // ListFiles()
+#include <ship/controller/controldevice/controller/mapping/keyboard/KeyboardScancodes.h> // Ship::KbScancode
 #include <algorithm>
 #include <atomic>
 #include <filesystem>
@@ -277,7 +281,9 @@ std::string portArchivePath = "";
 static bool sohArchiveVersionMatch = false;
 
 OTRGlobals::OTRGlobals() {
-    context = Ship::Context::CreateUninitializedInstance("Ship of Harkinian", appShortName, "shipofharkinian.json");
+    // libultragx's factory hands back a shared_ptr (it owns the singleton); SoH keeps a
+    // raw Context*, and the instance outlives this, so take the raw pointer.
+    context = Ship::Context::CreateUninitializedInstance("Ship of Harkinian", appShortName, "shipofharkinian.json").get();
 
     portArchivePath = Ship::Context::LocateFileAcrossAppDirs("soh.o2r");
     OTRVersion portArchiveVersion = DetectOTRVersion("soh.o2r", false);
@@ -396,6 +402,15 @@ namespace SohGui {
 extern std::shared_ptr<SohGui::SohMenu> mSohMenu;
 }
 
+#ifdef GEKKO
+// Console: the .o2r is built on a PC and copied to the SD card, so there is no
+// extraction step here. The desktop flow below drives Torch through an ImGui popup
+// with a thread-pool future, none of which exists in this build.
+void OTRGlobals::RunExtract(int argc, char* argv[]) {
+    (void)argc;
+    (void)argv;
+}
+#else
 void OTRGlobals::RunExtract(int argc, char* argv[]) {
     bool extractDone = false;
     ExtractSteps extractStep = ES_PORT_ARCHIVE;
@@ -772,6 +787,7 @@ void OTRGlobals::RunExtract(int argc, char* argv[]) {
     Ship::WiiU::Init(appShortName);
 #endif
 }
+#endif // GEKKO
 
 void InitGfxDebugger() {
     auto dbg =

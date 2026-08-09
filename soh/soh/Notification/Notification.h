@@ -3,6 +3,7 @@
 #ifdef __cplusplus
 
 #include <string>
+#include <imgui.h> // ImVec4; reached via ImGui on desktop
 #include <ship/window/gui/GuiWindow.h>
 
 namespace Notification {

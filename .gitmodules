@@ -6,3 +6,7 @@
 	path = torch
 	url = https://github.com/HarbourMasters/Torch.git
 	branch = main
+[submodule "libultragx"]
+	path = libultragx
+	url = https://github.com/paradox-ng/libultragx.git
+	branch = develop

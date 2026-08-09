@@ -1,4 +1,5 @@
 #include "AudioCollection.h"
+#include <ship/window/gui/Gui.h> // GetGui() needs the definition
 #include "sequence.h"
 #include "sfx.h"
 #include "soh/cvar_prefixes.h"

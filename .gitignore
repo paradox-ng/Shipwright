@@ -461,3 +461,9 @@ soh/properties.h
 /clang-format
 /clang-format.exe
 *.o2r
+
+# libultragx console build artifacts
+build_gx_wii/
+build_gx_gamecube/
+shipwright-*.dol
+shipwright-*.elf

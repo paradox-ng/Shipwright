@@ -1,6 +1,8 @@
 ﻿#include "FileSelectEnhancements.h"
 
 #include "soh/OTRGlobals.h"
+#include <memory> // std::static_pointer_cast
+#include <ship/window/gui/Gui.h> // GetGui() needs the definition
 #include "soh/SohGui/SohModals.h"
 #include "soh/SohGui/SohGui.hpp"
 

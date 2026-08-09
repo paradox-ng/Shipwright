@@ -1,4 +1,5 @@
 #include "GameInteractor.h"
+#include <cassert> // assert
 #include "soh/ShipUtils.h"
 #include <math.h>
 #include "soh/Enhancements/debugger/colViewer.h"

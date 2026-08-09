@@ -1,4 +1,6 @@
 #include "soh/resource/importer/AudioSampleFactory.h"
+#include <thread> // std::thread for the desktop streamed-audio decoders
+#include <cstring> // memcpy/memcmp: reached transitively on desktop, not here
 #include "soh/resource/importer/AudioSoundFontFactory.h"
 #include "soh/resource/type/AudioSample.h"
 #include "spdlog/spdlog.h"
