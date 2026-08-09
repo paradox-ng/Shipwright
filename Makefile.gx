@@ -47,7 +47,13 @@ GAME_SRC	:=	$(shell find soh/src soh/soh -type d \
 # Endian-neutral N64 gu math + timer the game still calls, resolved through VPATH from
 # the otherwise-excluded soh/src/libultra (libultragx replaces the rest of the SDK).
 LIB_DIR		:=	soh/src/libultra/gu soh/src/libultra/os
-LIB_KEEP	:=	guLookAt.c lookathil.c rotate.c us2dex.c coss.c sins.c settimer.c
+# Take the gu set from the game, not from libogc: libogc also defines guLookAt and
+# friends in its gu.o, so leaving any one of them to libogc pulls that whole object in
+# and it collides with the game's definitions. Note SoH ships each of these TWICE
+# (guLookAt.c and lookat.c define the same two symbols, and so on) - pick one of each
+# pair or they collide with each other.
+LIB_KEEP	:=	lookat.c lookathil.c perspective.c position.c us2dex.c rotate.c ortho.c \
+				coss.c sins.c cosf.c sinf.c sintable.c sqrtf.c settimer.c
 
 SOURCES		:=	$(GAME_SRC) $(GX_SRC) gx_port
 INCLUDES	:=	gx_stubs gx_compat . soh soh/include soh/src soh/soh soh/assets \
@@ -82,7 +88,10 @@ export OUTPUT	:=	$(CURDIR)/$(TARGET)
 export VPATH	:=	$(foreach dir,$(SOURCES) $(LIB_DIR),$(CURDIR)/$(dir))
 export DEPSDIR	:=	$(CURDIR)/$(BUILD)
 ALL_C		:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
-CFILES		:=	$(filter-out %.inc.c,$(ALL_C)) $(LIB_KEEP)
+# stubs.c is SoH's own N64 OS stub layer; libultragx provides that surface (its
+# os_compat.cpp defines the same cache ops), so the two collide at link.
+C_EXCLUDE	:=	stubs.c
+CFILES		:=	$(filter-out $(C_EXCLUDE) %.inc.c,$(ALL_C)) $(LIB_KEEP)
 # ImGui-backed windows, editors and trackers. libultragx has no ImGui, and these are
 # desktop UI rather than game logic. OTRGlobals.cpp is deliberately NOT here: it is
 # SoH's core integration layer, so its ImGui use has to be gated instead of dropped.
